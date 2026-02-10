@@ -1,0 +1,17 @@
+{
+  "name": "proc0despace",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter @proc0despace/api dev\" \"pnpm --filter @proc0despace/web dev\"",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "db:migrate": "pnpm --filter @proc0despace/api prisma:migrate",
+    "db:seed": "pnpm --filter @proc0despace/api prisma:seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  GUEST
+}
+
+model User {
+  id                     String               @id @default(cuid())
+  name                   String
+  email                  String               @unique
+  passwordHash           String
+  role                   Role                 @default(MEMBER)
+  avatarUrl              String?
+  createdAt              DateTime             @default(now())
+  ownedSpaces            Space[]              @relation("SpaceOwner")
+  presenceSessions       PresenceSession[]
+  screenShareSessions    ScreenShareSession[]
+  messages               ChatMessage[]
+  reactions              ChatReaction[]
+  dmParticipants         DMParticipant[]
+  dailyAnalytics         DailyAnalytics[]
+  auditEvents            AuditEvent[]         @relation("ActorAudit")
+}
+
+model Space {
+  id                  String               @id @default(cuid())
+  name                String
+  ownerId             String
+  owner               User                 @relation("SpaceOwner", fields: [ownerId], references: [id])
+  floors              Floor[]
+  channels            Channel[]
+  presenceSessions    PresenceSession[]
+  screenShareSessions ScreenShareSession[]
+  messages            ChatMessage[]
+  dmThreads           DMThread[]
+  analytics           DailyAnalytics[]
+}
+
+model Floor {
+  id            String        @id @default(cuid())
+  spaceId       String
+  name          String
+  mapConfigJSON Json
+  space         Space         @relation(fields: [spaceId], references: [id])
+  channels      Channel[]
+  messages      ChatMessage[]
+}
+
+model PresenceSession {
+  id               String   @id @default(cuid())
+  userId           String
+  spaceId          String
+  startedAt        DateTime
+  endedAt          DateTime?
+  disconnectReason String?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id])
+  space            Space    @relation(fields: [spaceId], references: [id])
+
+  @@index([userId, spaceId, startedAt])
+}
+
+model ScreenShareSession {
+  id        String   @id @default(cuid())
+  userId    String
+  spaceId   String
+  startedAt DateTime
+  endedAt   DateTime?
+  callId    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  space     Space    @relation(fields: [spaceId], references: [id])
+
+  @@index([userId, spaceId, startedAt])
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  spaceId    String
+  floorId    String?
+  channelId  String?
+  dmThreadId String?
+  senderId   String
+  content    String
+  createdAt  DateTime    @default(now())
+  editedAt   DateTime?
+  deletedAt  DateTime?
+  space      Space       @relation(fields: [spaceId], references: [id])
+  floor      Floor?      @relation(fields: [floorId], references: [id])
+  channel    Channel?    @relation(fields: [channelId], references: [id])
+  dmThread   DMThread?   @relation(fields: [dmThreadId], references: [id])
+  sender     User        @relation(fields: [senderId], references: [id])
+  reactions  ChatReaction[]
+}
+
+model ChatReaction {
+  id        String      @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime    @default(now())
+  message   ChatMessage @relation(fields: [messageId], references: [id])
+  user      User        @relation(fields: [userId], references: [id])
+
+  @@unique([messageId, userId, emoji])
+}
+
+model Channel {
+  id        String        @id @default(cuid())
+  spaceId   String
+  floorId   String?
+  name      String
+  isDefault Boolean       @default(false)
+  space     Space         @relation(fields: [spaceId], references: [id])
+  floor     Floor?        @relation(fields: [floorId], references: [id])
+  messages  ChatMessage[]
+}
+
+model DMThread {
+  id           String          @id @default(cuid())
+  spaceId       String
+  space         Space           @relation(fields: [spaceId], references: [id])
+  participants  DMParticipant[]
+  messages      ChatMessage[]
+}
+
+model DMParticipant {
+  id        String   @id @default(cuid())
+  threadId  String
+  userId    String
+  thread    DMThread @relation(fields: [threadId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([threadId, userId])
+}
+
+model AuditEvent {
+  id          String   @id @default(cuid())
+  type        String
+  actorId     String?
+  targetId    String?
+  payloadJSON Json?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation("ActorAudit", fields: [actorId], references: [id])
+}
+
+model DailyAnalytics {
+  id                      String   @id @default(cuid())
+  date                    DateTime
+  userId                  String
+  spaceId                 String
+  totalPresenceSeconds    Int      @default(0)
+  totalScreenShareSeconds Int      @default(0)
+  updatedAt               DateTime @updatedAt
+  user                    User     @relation(fields: [userId], references: [id])
+  space                   Space    @relation(fields: [spaceId], references: [id])
+
+  @@unique([date, userId, spaceId])
+}
